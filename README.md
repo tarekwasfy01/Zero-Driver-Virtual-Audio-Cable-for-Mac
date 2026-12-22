@@ -1,0 +1,153 @@
+# Zero-Driver Virtual Audio Cable for Mac
+
+**One local virtual playback device and one recording device, implemented with macOS Core Audio.** This is a small, single-cable reference app and reusable source project for routing audio between Mac applications.
+
+The name **Zero-Driver** means that the user does not install a separate kernel or device driver. The app still contains ordinary user-space processes and macOS still requires system-audio permission. This project does not create a USB device, use USB/IP, emulate Bluetooth, install a kernel extension, or ship a DriverKit extension.
+
+## What you get
+
+- **Cable 1 Input** — choose this as the output device in the app that produces sound.
+- **Cable 1 Output** — choose this as the input device in the app that receives sound.
+- A compact SwiftUI app with Start, Stop, permission-guide, and log controls.
+- A local Core Audio router and two small Core Audio helpers.
+- A universal app build for Intel and Apple Silicon Macs.
+- BSD 2-Clause licensed source code; see [`LICENSE`](LICENSE).
+
+The route stays on this Mac. There is one cable only; this Lite project does not include multi-cable routing, pair/split/merge groups, USB/IP, or Bluetooth features.
+
+## Quick start
+
+1. Install the notarized package from the [latest GitHub release](https://github.com/tarekwasfy01/Zero-Driver-Virtual-Audio-Cable-for-Mac/releases/latest).
+2. Open **Zero-Driver Virtual Audio Cable for Mac**. The cable starts automatically.
+3. If macOS asks, allow **System Audio Recording** for the app. Follow [the permission guide](#system-audio-permission).
+4. In the source app, choose **Cable 1 Input** as its audio output.
+5. In the destination app, choose **Cable 1 Output** as its audio input.
+
+Example: choose Cable 1 Input as the output in a browser and Cable 1 Output as the input in a recorder or meeting app. The helper also forwards the source audio to the physical output selected by macOS, so you can normally monitor it on your speakers or headphones while routing it.
+
+To recreate the endpoints, press **Stop**, then **Start Cable**. If an app opened before the cable started and does not list Cable 1 Output, quit and reopen that app so it refreshes its audio-device list.
+
+## How the audio path works
+
+```text
+Source app
+    │ audio output
+    ▼
+Cable 1 Input (public Core Audio aggregate device)
+    │ device-scoped Core Audio tap
+    ▼
+CableSpeakerTap → local Go router → CableTapInput
+                                   ├─ physical output selected by macOS
+                                   └─ process tap exposed as Cable 1 Output
+                                          │ audio input
+                                          ▼
+                                      Destination app
+```
+
+The SwiftUI app manages the local router process and reports whether the route started. `CableSpeakerTap` reads audio sent to the public playback endpoint. The Go router moves PCM blocks between helpers. `CableTapInput` publishes the recording endpoint and keeps its process tap active so macOS can supply captured samples. The endpoint devices are Core Audio aggregates backed by process/device taps; they are not USB Audio Class devices.
+
+All helpers run as ordinary user-space child processes. There is no custom kernel code, HAL plug-in, KEXT, DriverKit extension, USB transport, or background daemon installed by this Lite app. See [Technical design](docs/TECHNICAL-DESIGN.md) for the components and lifecycle.
+
+## System-audio permission
+
+Core Audio process taps require macOS **System Audio Recording** permission. On recent macOS versions, the control is under:
+
+**System Settings → Privacy & Security → Screen & System Audio Recording → Only System Audio Recording**
+
+Turn on **Zero-Driver Virtual Audio Cable for Mac** in the audio-only section. Screen recording is not needed for this audio-only route. The app includes `NSAudioCaptureUsageDescription` and the standard sandbox audio-input entitlement. The helper processes inherit the app sandbox.
+
+After changing this permission, quit and reopen the cable app. macOS may display a dialog saying the app must quit before it can record audio from open apps; choose **Quit & Reopen**. Also reopen any destination app that was already running before Cable 1 Output appeared.
+
+### Troubleshooting silent or missing endpoints
+
+1. Confirm the app says **Ready · one playback and recording pair**.
+2. Confirm the producing app actually uses **Cable 1 Input** as its output. The Mac’s default output and each application’s selected output can differ.
+3. Open the **Audio Permission Guide** and check the **Only System Audio Recording** list. The permission belongs to this signed app. If the app is missing, use **+** and add the exact installed app from `/Applications`.
+4. If the app is listed but audio capture stays silent after an app update or re-sign, quit the app, remove its row from the audio-only list, add the current app bundle again with **+**, turn it on, and reopen the app. Reopen the destination app too.
+5. If macOS retains a stale denial, you can reset only this app’s audio-capture decision, then add the app again in System Settings and relaunch it:
+
+   ```sh
+   tccutil reset AudioCapture com.tarekwasfy.zerodrivervirtualaudiocable
+   ```
+
+   Resetting removes the previous decision; it does not grant permission. The app must be re-added or approved in System Settings. Do not edit the TCC database directly.
+6. Use **Open Log** to inspect startup and sample-level diagnostics. A route can report Ready while a denied tap produces zero-valued samples, so a nonzero audio meter or a tone test is the useful end-to-end check.
+
+macOS owns this permission. The app cannot silently grant itself access, and the user may revoke the permission at any time.
+
+## Requirements
+
+- macOS 14.2 or later.
+- Intel or Apple Silicon Mac.
+- For building from source: Xcode Command Line Tools and Go 1.23 or later.
+- For package notarization: a valid Developer ID Application identity, Developer ID Installer identity, and App Store Connect API key with permission to submit to Apple Notary Service.
+
+## Build from source
+
+```sh
+./build.sh
+open "build/Zero-Driver Virtual Audio Cable for Mac.app"
+```
+
+If Go is not on `PATH`, provide its executable explicitly:
+
+```sh
+GO=/path/to/go ./build.sh
+```
+
+The build script creates a universal app and uses ad-hoc signatures for local development. It removes and recreates the generated app bundle in `build/`; keep source changes outside that generated bundle. See [the release guide](docs/RELEASING.md) for signing, notarization, verification, and GitHub publishing.
+
+## Developer ID package and notarization
+
+For direct distribution outside the Mac App Store, build first and then run:
+
+```sh
+./build.sh
+./sign-notarize-pkg.sh
+```
+
+The release script signs each nested helper and the app with Developer ID, verifies the app’s code signature, builds and signs an installer package, submits that package to Apple Notary Service, waits for acceptance, staples the accepted ticket to the package, and validates the stapled ticket. Its output is:
+
+```text
+build/Zero-Driver Virtual Audio Cable for Mac-0.1.0.pkg
+```
+
+The script uses the login keychain and a local App Store Connect API key. It does not contain a key password. The API key file must stay outside the repository. You can override the default local settings with `DEVELOPER_ID_APPLICATION_IDENTITY`, `DEVELOPER_ID_INSTALLER_IDENTITY`, `SIGNING_KEYCHAIN`, `NOTARY_API_KEY_PATH`, `NOTARY_API_KEY_ID`, and `NOTARY_ISSUER_ID` environment variables. Never commit private keys, API keys, provisioning profiles, or passwords.
+
+`sign-notarize-app.sh` is the alternative app-ZIP workflow. It notarizes a ZIP containing the app bundle and staples the ticket to the app. Package and app-ZIP notarization are separate from Mac App Store signing, provisioning, review, and distribution.
+
+## Reuse in another app
+
+The implementation is intentionally small enough to study and adapt:
+
+| File | Role |
+| --- | --- |
+| `src/ZeroDriverAudioCableApp.swift` | App UI, lifecycle, status, permission help, log access |
+| `backend/main.go` | One-cable PCM routing and child-process lifecycle |
+| `src/AudioHelpers/CableSpeakerTap.m` | Public playback aggregate and device tap reader |
+| `src/AudioHelpers/CableTapInput.m` | Process tap capture and recording aggregate |
+| `App.entitlements` | App sandbox and audio-input capability |
+| `Helper.entitlements` | Sandbox inheritance for child helpers |
+| `build.sh` | Universal app build |
+| `sign-notarize-pkg.sh` | Developer ID installer signing and notarization |
+
+An integrating app can embed the router and helper binaries, create the route JSON, launch the router with helper paths, and stop it with the app lifecycle. It must include its own accurate `NSAudioCaptureUsageDescription`, declare the appropriate sandbox entitlement, obtain the user’s permission, and handle denied permission as a real failure instead of treating an active callback as proof that audio is present. Review and retain the relevant notices in [`UPSTREAMS.md`](UPSTREAMS.md) and [`LICENSE`](LICENSE).
+
+## License and upstreams
+
+This project is distributed under the BSD 2-Clause License. The Go router is adapted from the `cmd/coreaudio-cable-server` component of [macos-virtual-usb-bluetooth-controller-enumeration](https://github.com/tarekwasfy01/macos-virtual-usb-bluetooth-controller-enumeration). The Objective-C helpers and SwiftUI app are from the Virtual Cables macOS implementation. This Lite repository contains only the one-cable Core Audio path. It intentionally excludes USB/IP, Bluetooth, DriverKit, and kernel-extension code. The source and modification notes are in [`UPSTREAMS.md`](UPSTREAMS.md).
+
+Apple frameworks and SDKs are supplied by Apple and remain subject to Apple’s terms. The BSD license does not grant rights to Apple trademarks, signing credentials, or platform components.
+
+## Scope and limitations
+
+- One local playback endpoint and one recording endpoint only.
+- No pair, split, or merge groups in this Lite build.
+- No network streaming, USB device enumeration, USB/IP, or Bluetooth functionality.
+- Audio capture requires explicit macOS permission and can be silent if that permission is denied or stale.
+- Audio timing and format conversion are provided by macOS Core Audio; this project does not promise bit-perfect output for every app, device, or sample rate.
+- Notarization helps Gatekeeper verify direct-distribution software. It is not an App Store approval or a guarantee of compatibility on every Mac.
+
+## App Store status
+
+This project is a separately distributed Developer ID app. It is not a Mac App Store submission. Apple review, sandbox entitlement approval, and App Store availability are separate from this notarized GitHub release. The full Virtual Cables app is a separate product; check the [developer’s App Store page](https://apps.apple.com/de/developer/tarek-wasfy/id6829365720) for its current availability.

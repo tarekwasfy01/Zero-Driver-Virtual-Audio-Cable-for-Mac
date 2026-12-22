@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleExecutable</key><string>ZeroDriverAudioCable</string>
+  <key>CFBundleIdentifier</key><string>com.tarekwasfy.zerodrivervirtualaudiocable</string>
+  <key>CFBundleName</key><string>Zero-Driver Virtual Audio Cable for Mac</string>
+  <key>CFBundleDisplayName</key><string>Zero-Driver Virtual Audio Cable for Mac</string>
+  <key>CFBundleIconFile</key><string>AppIcon.icns</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>NSPrincipalClass</key><string>NSApplication</string>
+  <key>CFBundleShortVersionString</key><string>0.1.0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSMinimumSystemVersion</key><string>14.2</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+  <key>NSAudioCaptureUsageDescription</key><string>Virtual Audio Cable reads audio sent to Cable 1 Input so it can provide that audio through Cable 1 Output.</string>
+</dict></plist>
