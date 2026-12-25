@@ -21,7 +21,7 @@ The following features and code are not part of this Lite repository:
 - USB/IP client or server transport.
 - USB Bluetooth controller emulation, HCI handling, or Bluetooth profiles.
 - DriverKit extensions, kernel extensions, HAL plug-ins, or installed system drivers.
-- Multi-cable pair, split, or merge routing.
+- A multi-cable demo user interface or a validated production multi-cable feature set. The existing source router accepts a configurable count of 1–32 and contains routing graph logic; see [Developer Guide](docs/DEVELOPER-GUIDE.md).
 - Network transport or remote audio streaming.
 
 This boundary is deliberate: this repository is a local Core Audio reference implementation only. The word “Zero-Driver” describes the absence of a separately installed kernel/device driver; it does not mean the app has no user-space helper processes or permissions.

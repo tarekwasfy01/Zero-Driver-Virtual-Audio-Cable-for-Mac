@@ -1,5 +1,7 @@
 # Technical design
 
+For a code-level description of the Core Audio APIs, subprocess protocol, sample format, host embedding and configurable cable count, see the [Developer Guide](DEVELOPER-GUIDE.md). This page describes the single-cable demo.
+
 ## Purpose
 
 This Lite project presents one local Core Audio playback endpoint and one recording endpoint. It is designed to be small enough to inspect, build, and embed in another macOS app. It does not create a USB peripheral or install a device driver.
@@ -21,7 +23,7 @@ The words “Input” and “Output” are named from the point of view of the c
 
 ### Go router
 
-`backend/main.go` starts one `CableTapInput` and one `CableSpeakerTap` helper. It reads PCM blocks from the playback tap, applies the current one-cable route, and writes the result to the recording helper. Child processes are stopped with the router’s lifecycle. The route file is local app data; audio samples are not written to disk by the router.
+`backend/main.go` starts one `CableTapInput` and one `CableSpeakerTap` helper. It reads PCM blocks from the playback tap, applies the current one-cable route, and writes the result to the recording helper. During normal shutdown the router attempts to stop its child processes. Startup failures and forced termination can leave stale endpoints; see the developer guide. The route file is local app data; audio samples are not written to disk by the router.
 
 ### Playback tap helper
 
@@ -49,7 +51,7 @@ For a stale local approval, first remove and re-add the exact app in **Privacy &
 
 ## Compatibility and audio caveats
 
-The app targets macOS 14.2 or later because the design uses Core Audio taps. Apple can change Core Audio behavior between releases. The actual output device, selected sample rate, and the source/destination apps affect latency and conversion. The project is not a claim of bit-perfect sample preservation or universal compatibility with every audio host.
+The app targets macOS 14.2 or later because the design uses Core Audio taps. Apple can change Core Audio behavior between releases. The actual output device, selected sample rate, and the source/destination apps affect latency and conversion. The current backend transports 48 kHz mono signed 16-bit PCM. The recording aggregate may include a physical microphone or output underlay, so test actual channel layout and disclose physical-device access where applicable. The project is not a claim of bit-perfect sample preservation or universal compatibility with every audio host.
 
 ## Build and verification
 
@@ -69,4 +71,4 @@ Frame counts alone are insufficient: callbacks can continue while the samples ar
 
 An application embedding this path should keep each responsibility separate: UI and lifecycle, route validation, sample transport, tap creation, device publication, diagnostics, and permission onboarding. Use stable bundle identifiers and signatures for deployed builds. Avoid assuming that the app’s permission entry automatically applies to arbitrary standalone helper binaries.
 
-The current app deliberately supports a single cable. Adding multiple cables requires unique aggregate/tap UIDs, collision-safe startup and teardown, routing graph validation, and tests for cross-routing and circular routes. Those features are outside this Lite release.
+The current app deliberately supports a single cable. Adding multiple cables requires unique aggregate/tap UIDs, collision-safe startup and teardown, routing graph validation, and tests for cross-routing and circular routes. The backend accepts counts from 1 to 32 and matching route JSON, but the demo exposes only one pair. Multi-cable performance, isolation and cleanup are not verified; the unchanged global startup cleanup can affect other instances. See [the configuration example](DEVELOPER-GUIDE.md#optional-request-up-to-32-pairs-from-the-existing-command-line-backend).

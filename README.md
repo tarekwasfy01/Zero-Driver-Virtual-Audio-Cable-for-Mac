@@ -1,6 +1,10 @@
 # Zero-Driver Virtual Audio Cable for Mac
 
-**One local virtual playback device and one recording device, implemented with macOS Core Audio.** This is a small, single-cable reference app and reusable source project for routing audio between Mac applications.
+**Free, open-source virtual audio cable for macOS — a driverless Core Audio loopback reference implementation and embeddable audio-routing backend.** The downloadable demo intentionally provides one local virtual playback device and one recording device. The BSD-2-Clause source is available for developers building their own macOS audio applications.
+
+[Download the demo](https://github.com/tarekwasfy01/Zero-Driver-Virtual-Audio-Cable-for-Mac/releases/latest) · [Homebrew installation](#install-with-homebrew) · [Developer guide](docs/DEVELOPER-GUIDE.md) · [Technical design](docs/TECHNICAL-DESIGN.md) · [License](LICENSE)
+
+Unlike traditional BlackHole or Soundflower-style workflows that use a separately installed audio driver, this implementation constructs Core Audio aggregate devices and taps at runtime. It is not a drop-in replacement for every configuration of those products.
 
 The name **Zero-Driver** means that the user does not install a separate kernel or device driver. The app still contains ordinary user-space processes and macOS still requires system-audio permission. This project does not create a USB device, use USB/IP, emulate Bluetooth, install a kernel extension, or ship a DriverKit extension.
 
@@ -13,7 +17,7 @@ The name **Zero-Driver** means that the user does not install a separate kernel 
 - A universal app build for Intel and Apple Silicon Macs.
 - BSD 2-Clause licensed source code; see [`LICENSE`](LICENSE).
 
-The route stays on this Mac. There is one cable only; this Lite project does not include multi-cable routing, pair/split/merge groups, USB/IP, or Bluetooth features.
+The route stays on this Mac. The demo exposes one cable and no multi-cable UI or routing groups. The underlying command-line backend accepts a count of 1–32 with a matching route file; this is a source-level configuration range, not a tested 32-cable guarantee. USB/IP and Bluetooth features are intentionally excluded.
 
 ## Quick start
 
@@ -133,12 +137,25 @@ The script uses the login keychain and a local App Store Connect API key. It doe
 
 ## Reuse in another app
 
-The implementation is intentionally small enough to study and adapt:
+The demo is intentionally small enough to study and adapt. **The SwiftUI interface is not required by the backend.** The existing Go router and Objective-C helper executables can be embedded into another macOS application's bundle and launched using that host's subprocess API.
+
+Read the [Developer Guide](docs/DEVELOPER-GUIDE.md) for a step-by-step explanation of the existing implementation: device creation, public and private Core Audio aggregate devices, taps, sample transport, route JSON, licensing, sandboxing and the App Store review process.
+
+| Capability | Existing backend |
+| --- | --- |
+| Playback and recording endpoints | Public Core Audio aggregate devices |
+| Audio capture | Native Core Audio device-scoped and process taps |
+| Transport | Local user-space pipes, 48 kHz mono signed 16-bit PCM |
+| Cable count | CLI accepts 1–32, demo uses 1 |
+| Integration | Bundled subprocesses, no separate audio driver installation |
+| Licensing | BSD-2-Clause; preserve complete required notices |
+
+### Backend components
 
 | File | Role |
 | --- | --- |
 | `src/ZeroDriverAudioCableApp.swift` | App UI, lifecycle, status, permission help, log access |
-| `backend/main.go` | One-cable PCM routing and child-process lifecycle |
+| `backend/main.go` | PCM routing, configurable cable count and child-process lifecycle |
 | `src/AudioHelpers/CableSpeakerTap.m` | Public playback aggregate and device tap reader |
 | `src/AudioHelpers/CableTapInput.m` | Process tap capture and recording aggregate |
 | `App.entitlements` | App sandbox and audio-input capability |
@@ -148,16 +165,24 @@ The implementation is intentionally small enough to study and adapt:
 
 An integrating app can embed the router and helper binaries, create the route JSON, launch the router with helper paths, and stop it with the app lifecycle. It must include its own accurate `NSAudioCaptureUsageDescription`, declare the appropriate sandbox entitlement, obtain the user’s permission, and handle denied permission as a real failure instead of treating an active callback as proof that audio is present. Review and retain the relevant notices in [`UPSTREAMS.md`](UPSTREAMS.md) and [`LICENSE`](LICENSE).
 
+### Configure multiple cable pairs in a host application
+
+The existing backend accepts `--count` in the range 1–32 and requires a route JSON containing exactly that many entries. Each entry refers to logical cable numbers. Both Core Audio helpers accept cable numbers in this range. The shipped demo always requests a single independent pair. Multi-cable performance, endpoint isolation, startup failures and cleanup need validation before production use; the unchanged backend includes a global stale-device cleanup, so do not run multiple router sessions concurrently. See the [Developer Guide](docs/DEVELOPER-GUIDE.md#optional-request-up-to-32-pairs-from-the-existing-command-line-backend) for an example.
+
 ## License and upstreams
 
-This project is distributed under the BSD 2-Clause License. The Go router is adapted from the `cmd/coreaudio-cable-server` component of [macos-virtual-usb-bluetooth-controller-enumeration](https://github.com/tarekwasfy01/macos-virtual-usb-bluetooth-controller-enumeration). The Objective-C helpers and SwiftUI app are from the Virtual Cables macOS implementation. This Lite repository contains only the one-cable Core Audio path. It intentionally excludes USB/IP, Bluetooth, DriverKit, and kernel-extension code. The source and modification notes are in [`UPSTREAMS.md`](UPSTREAMS.md).
+This project is distributed under the BSD 2-Clause License. The Go router is adapted from the `cmd/coreaudio-cable-server` component of [macos-virtual-usb-bluetooth-controller-enumeration](https://github.com/tarekwasfy01/macos-virtual-usb-bluetooth-controller-enumeration). The Objective-C helpers and SwiftUI app are from the Virtual Cables macOS implementation. This repository contains the Core Audio path and a one-cable demo; the backend also accepts configurable counts. It intentionally excludes USB/IP, Bluetooth, DriverKit, and kernel-extension code. The source and modification notes are in [`UPSTREAMS.md`](UPSTREAMS.md).
+
+Reuse in commercial, proprietary or open-source applications is permitted under the BSD 2-Clause terms. Retain the full copyright notice, conditions and disclaimer in redistributed source or materials accompanying binary redistribution. A voluntary credit in an About screen may read: “Includes Zero-Driver Virtual Audio Cable for Mac by Tarek Wasfy (BSD-2-Clause).” A brief credit alone is not a substitute for the complete license text.
 
 Apple frameworks and SDKs are supplied by Apple and remain subject to Apple’s terms. The BSD license does not grant rights to Apple trademarks, signing credentials, or platform components.
 
 ## Scope and limitations
 
-- One local playback endpoint and one recording endpoint only.
-- No pair, split, or merge groups in this Lite build.
+- The demo provides one playback endpoint and one recording endpoint, with no multi-cable UI.
+- The backend accepts up to 32 pairs, but simultaneous operation and additional routing modes are unverified by this demo.
+- Physical audio-device underlays may be required: a recording aggregate may expose microphone channels or additional output channels. Test the actual channel layout.
+- The PCM transport downmixes to mono; physical monitoring, latency, drift and underruns can occur.
 - No network streaming, USB device enumeration, USB/IP, or Bluetooth functionality.
 - Audio capture requires explicit macOS permission and can be silent if that permission is denied or stale.
 - Audio timing and format conversion are provided by macOS Core Audio; this project does not promise bit-perfect output for every app, device, or sample rate.
