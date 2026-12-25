@@ -2,8 +2,11 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-OUT="$ROOT/build/Zero-Driver Virtual Audio Cable for Mac.app"
+OUT="${APP_BUNDLE_PATH:-$ROOT/build/Zero-Driver Virtual Audio Cable for Mac.app}"
 TMP="$ROOT/build/.universal"
+APP_DISPLAY_NAME="${APP_DISPLAY_NAME:-Zero-Driver Virtual Audio Cable for Mac}"
+APP_BUNDLE_ID="${APP_BUNDLE_ID:-com.tarekwasfy.zerodrivervirtualaudiocable}"
+ICON_SOURCE="${APP_ICON_SOURCE:-$ROOT/Assets/VirtualCables.png}"
 SDK="$(xcrun --sdk macosx --show-sdk-path)"
 MIN="14.2"
 GO_BIN="${GO:-$(command -v go || true)}"
@@ -15,8 +18,11 @@ fi
 rm -rf "$OUT" "$TMP"
 mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Helpers" "$OUT/Contents/Resources" "$TMP"
 cp "$ROOT/Info.plist" "$OUT/Contents/Info.plist"
-cp "$ROOT/Assets/VirtualCables.png" "$OUT/Contents/Resources/VirtualCables.png"
-"$ROOT/tools/build-icon.sh" "$ROOT/Assets/VirtualCables.png" "$OUT/Contents/Resources/AppIcon.icns"
+/usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $APP_BUNDLE_ID" "$OUT/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleName $APP_DISPLAY_NAME" "$OUT/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName $APP_DISPLAY_NAME" "$OUT/Contents/Info.plist"
+cp "$ICON_SOURCE" "$OUT/Contents/Resources/VirtualCables.png"
+"$ROOT/tools/build-icon.sh" "$ICON_SOURCE" "$OUT/Contents/Resources/AppIcon.icns"
 
 for ARCH in x86_64 arm64; do
   GOARCH=amd64
