@@ -27,6 +27,21 @@ Example: choose Cable 1 Input as the output in a browser and Cable 1 Output as t
 
 To recreate the endpoints, press **Stop**, then **Start Cable**. If an app opened before the cable started and does not list Cable 1 Output, quit and reopen that app so it refreshes its audio-device list.
 
+## Install with Homebrew
+
+This repository is also a Homebrew tap, so no separate tap repository is needed. Add it and install the cask:
+
+```sh
+brew tap tarekwasfy01/zero-driver-virtual-audio-cable-for-mac https://github.com/tarekwasfy01/Zero-Driver-Virtual-Audio-Cable-for-Mac.git
+brew install --cask tarekwasfy01/zero-driver-virtual-audio-cable-for-mac/zero-driver-virtual-audio-cable
+```
+
+The cask installs the Developer ID signed and notarized release PKG. On first launch, enable **Only System Audio Recording** permission as described below, then quit and reopen the app. Remove it with:
+
+```sh
+brew uninstall --cask zero-driver-virtual-audio-cable
+```
+
 ## How the audio path works
 
 ```text
